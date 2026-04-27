@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LD Locações - Sistema de Inventário</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        :root {
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            transition: background-color 0.3s ease;
+        }
+
+        /* Estilo Dropdown Aninhado */
+        .nested-content {
+            display: none;
+        }
+
+        .item-open > .nested-content {
+            display: block;
+        }
+
+        .chevron {
+            transition: transform 0.2s ease;
+        }
+
+        .item-open > .trigger .chevron {
+            transform: rotate(90deg);
+        }
+
+        /* Área de Texto Estilo Dark Notion */
+        textarea {
+            background-color: #0f172a;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            transition: all 0.2s;
+            display: block;
+            width: 100%;
+        }
+
+        textarea:focus {
+            background-color: #1e293b;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+            outline: none;
+        }
+
+        /* Elemento invisível na tela, mas visível no PDF */
+        .print-only-text {
+            display: none;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            padding: 1rem;
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            color: #37352f;
+        }
+
+        /* CORREÇÃO DEFINITIVA DO PDF (Sempre em Branco/Preto) */
+        @media print {
+            @page {
+                size: A4;
+                margin: 2cm;
+            }
+
+            .no-print { display: none !important; }
+            
+            .nested-content { 
+                display: block !important; 
+                opacity: 1 !important;
+                visibility: visible !important;
+            }
+
+            .chevron { display: none !important; }
+            
+            textarea { display: none !important; }
+            .print-only-text { 
+                display: block !important; 
+            }
+
+            .item-container { 
+                border-bottom: 1px solid #f0f0f0; 
+                padding-bottom: 1rem;
+                page-break-inside: avoid;
+            }
+
+            body { 
+                padding: 0 !important; 
+                margin: 0 !important;
+                background: white !important;
+                color: black !important;
+            }
+            
+            header h1 { color: black !important; }
+            header p { color: #666 !important; }
+        }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+
+    <div class="max-w-4xl mx-auto">
+        <!-- Cabeçalho -->
+        <header class="mb-10 no-print">
+            <div class="flex items-center gap-5 mb-6">
+                <div class="bg-blue-600 p-3 rounded-2xl shadow-lg shadow-blue-900/20">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-3xl font-bold tracking-tight text-slate-50">LD Locações</h1>
+                    <p class="text-slate-400 font-medium text-sm">Gestão de Localização e Estado de Equipamentos</p>
+                </div>
+            </div>
+
+            <!-- Barra de Progresso -->
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-sm">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Preenchimento de Observações</span>
+                    <span id="progress-text" class="text-sm font-bold text-blue-400">0%</span>
+                </div>
+                <div class="h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-blue-500 transition-all duration-700 w-0"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Menu de Ações -->
+        <div class="flex flex-wrap items-center gap-3 mb-8 no-print border-b border-slate-800 pb-6">
+            <button onclick="exportMarkdown()" class="flex items-center gap-2 bg-slate-800 border border-slate-700 text-slate-200 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-700 transition shadow-sm">
+                <span>📄</span> Exportar Markdown
+            </button>
+            <button onclick="prepararImpressao()" class="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition shadow-md shadow-blue-900/20">
+                <span>🖨️</span> Gerar PDF
+            </button>
+            <div class="ml-auto flex items-center gap-2 text-[11px] text-slate-500 font-bold uppercase tracking-tight">
+                <div class="w-2 h-2 bg-green-500 rounded-full shadow-sm shadow-green-900"></div>
+                Local Storage Ativo
+            </div>
+        </div>
+
+        <!-- Lista de Inventário -->
+        <div id="inventory-list" class="space-y-2">
+            <!-- Gerado via JavaScript -->
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-20 py-8 border-t border-slate-800 text-center no-print">
+            <button onclick="clearData()" class="text-xs text-slate-600 hover:text-red-400 transition underline">
+                Limpar base de dados local
+            </button>
+        </footer>
+    </div>
+
+    <script>
+        const inventory = [
+            { id: "15949", nome: "BEBEDOURO INDUSTRIAL DE COLUNA EM AÇO INOX 25L", entradas: [
+                { data: "07/04/2026", doc: "NFE / 42867 - SU - 7524 - GMF FABRICACAO E MANUTENCAO DE BEBEDOUROS LTDA" },
+                { data: "11/02/2026", doc: "NFE / 8746 - SU - 6611 - CENTRAL DAS LIXEIRAS COMERCIO VAREJISTA DE COLETORES EIRELI" }
+            ]},
+            { id: "13843", nome: "CARRINHO PLATAFORMA", entradas: [
+                { data: "07/04/2026", doc: "NFE / 152526 - SU - 2625 - PARFEL PARAFUSO FERRAGENS LTDA" }
+            ]},
+            { id: "14215", nome: "CINTO DE SEGURANÇA", entradas: [
+                { data: "08/04/2026", doc: "NFE / 15105 - SU - 3555 - CARLOS ALBERTO VITORIA MARTINS" }
+            ]},
+            { id: "14346", nome: "ESMERILHADEIRA ANGULAR", entradas: [
+                { data: "01/04/2026", doc: "NFE / 437760 - SU - 3656 - FERIMPORT COMERCIO REPRESENTACAO E IMPORTACAO LTDA" }
+            ]},
+            { id: "333", nome: "ESMERILHADEIRA ANGULAR ELETRICA, DIAMETRO DO DISCO", entradas: [
+                { data: "23/02/2026", doc: "NFE / 116829 - SU - 3657 - FERIMPORT COMERCIO REPRESENTACAO E IMPORTACAO LTDA." }
+            ]},
+            { id: "17774", nome: "ESMERILHADEIRA ANGULAR ELETRICA BOSCH GWS 2200 180 220V", entradas: [
+                { data: "31/03/2026", doc: "NFE / 118905 - SU - 3657 - FERIMPORT COMERCIO REPRESENTACAO E IMPORTACAO LTDA." }
+            ]},
+            { id: "17814", nome: "GUINCHO ELETRICO 1500KG - 220V - MODELO CDH", entradas: [
+                { data: "01/04/2026", doc: "REC / 14329 - SU - 7949 - PLANTAO SERVICO DE TELECOMUNICACOES EIRELI" }
+            ]}
+        ];
+
+        function render() {
+            const container = document.getElementById('inventory-list');
+            container.innerHTML = inventory.map(item => `
+                <div class="item-container bg-slate-800/40 rounded-xl border border-slate-800/60 overflow-hidden" id="item-${item.id}">
+                    <!-- Nível 1: Equipamento -->
+                    <div onclick="toggle('item-${item.id}')" class="trigger flex items-center p-3 hover:bg-slate-800 cursor-pointer transition">
+                        <svg class="chevron w-4 h-4 text-slate-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        <span class="font-bold text-slate-200 tracking-tight uppercase text-sm">${item.id} - ${item.nome}</span>
+                    </div>
+
+                    <div class="nested-content ml-6 space-y-1 mb-2">
+                        ${item.entradas.map((entrada, idx) => {
+                            const storageKey = `obs_${item.id}_${idx}`;
+                            const val = localStorage.getItem(storageKey) || "";
+                            const hasNote = val.trim() !== "";
+
+                            return `
+                                <div class="item-container" id="date-${item.id}-${idx}">
+                                    <!-- Nível 2: Data -->
+                                    <div onclick="toggle('date-${item.id}-${idx}')" class="trigger flex items-center p-2 hover:bg-slate-700/50 rounded-lg cursor-pointer transition">
+                                        <svg class="chevron w-3 h-3 text-slate-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                        <span class="text-xs ${hasNote ? 'text-blue-400 font-bold' : 'text-slate-400 font-medium'}">
+                                            📅 ${entrada.data} — ${hasNote ? 'Observação Registada' : 'Aguardando Notas'}
+                                        </span>
+                                    </div>
+
+                                    <!-- Nível 3: Observação -->
+                                    <div class="nested-content ml-5 p-4 border-l-2 border-slate-700 mb-4 bg-slate-900/50 rounded-br-xl">
+                                        <div class="mb-4">
+                                            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Documento de Origem:</p>
+                                            <p class="text-xs text-slate-300 bg-slate-950 p-2 rounded border border-slate-800">${entrada.doc}</p>
+                                        </div>
+                                        
+                                        <label class="text-[10px] font-bold text-blue-400 uppercase tracking-widest block mb-2 no-print">Escrever Localização / Observação:</label>
+                                        
+                                        <textarea 
+                                            id="textarea_${storageKey}"
+                                            oninput="saveNote('${storageKey}', this.value)"
+                                            placeholder="Ex: Obra Central, Armário B-12..."
+                                            class="w-full p-4 rounded-xl text-sm min-h-[100px] shadow-inner"
+                                        >${val}</textarea>
+
+                                        <div id="print_${storageKey}" class="print-only-text">${val || "*(Sem observações)*"}</div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+            updateProgress();
+        }
+
+        function toggle(id) {
+            document.getElementById(id).classList.toggle('item-open');
+        }
+
+        function saveNote(key, val) {
+            localStorage.setItem(key, val);
+            const printDiv = document.getElementById(`print_${key}`);
+            if (printDiv) printDiv.innerText = val || "*(Sem observações)*";
+            updateProgress();
+        }
+
+        function prepararImpressao() {
+            inventory.forEach(item => {
+                item.entradas.forEach((_, idx) => {
+                    const key = `obs_${item.id}_${idx}`;
+                    const val = localStorage.getItem(key);
+                    const printDiv = document.getElementById(`print_${key}`);
+                    if (printDiv) printDiv.innerText = val || "*(Sem observações)*";
+                });
+            });
+            window.print();
+        }
+
+        function updateProgress() {
+            let total = 0, filled = 0;
+            inventory.forEach(item => {
+                item.entradas.forEach((e, idx) => {
+                    total++;
+                    if (localStorage.getItem(`obs_${item.id}_${idx}`)) filled++;
+                });
+            });
+            const percent = Math.round((filled / total) * 100);
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+            if (progressBar) progressBar.style.width = percent + '%';
+            if (progressText) progressText.innerText = percent + '%';
+        }
+
+        function exportMarkdown() {
+            let md = `# Inventário LD Locações\n_Relatório gerado a ${new Date().toLocaleDateString('pt-PT')}_\n\n`;
+            inventory.forEach(item => {
+                md += `## ${item.id} - ${item.nome}\n`;
+                item.entradas.forEach((entrada, idx) => {
+                    const note = localStorage.getItem(`obs_${item.id}_${idx}`) || "*(Sem observações registadas)*";
+                    md += `### Registo: ${entrada.data}\n`;
+                    md += `* **Documento:** ${entrada.doc}\n`;
+                    md += `* **Localização/Obs:** ${note}\n\n`;
+                });
+                md += `---\n\n`;
+            });
+            const blob = new Blob([md], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Inventario_LD_Locacoes_Dark.md`;
+            a.click();
+        }
+
+        function clearData() {
+            if(confirm("Deseja apagar todas as observações?")) {
+                localStorage.clear();
+                render();
+            }
+        }
+
+        render();
+    </script>
+</body>
+</html>
