@@ -1,0 +1,6 @@
+{
+  "name": "AssetLog - Gestor de Ativos",
+  "description": "Uma ferramenta inteligente para gerenciar equipamentos, ferramentas e ativos industriais através do processamento de notas fiscais e recibos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
